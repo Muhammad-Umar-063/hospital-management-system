@@ -8,9 +8,11 @@ the program.
 
 from __future__ import annotations
 
+from hms.repository.appointment_repository import AppointmentRepository
 from hms.repository.database import get_connection, init_db
 from hms.repository.doctor_repository import DoctorRepository
 from hms.repository.patient_repository import PatientRepository
+from hms.services.appointment_service import AppointmentService
 from hms.services.doctor_service import DoctorService
 from hms.services.patient_service import PatientService
 from hms.utils.exceptions import HMSError
@@ -102,17 +104,58 @@ def _doctor_menu(doctors: DoctorService) -> None:
             print(f"Error: {err}")
 
 
+def _appointment_menu(appointments: AppointmentService) -> None:
+    while True:
+        print(
+            "\n--- Appointments ---\n"
+            "1) Book appointment\n"
+            "2) List all appointments\n"
+            "3) List appointments for patient\n"
+            "4) Cancel appointment\n"
+            "0) Back"
+        )
+        choice = _prompt("Choose")
+        try:
+            if choice == "1":
+                a = appointments.book(
+                    patient_id=int(_prompt("Patient id")),
+                    doctor_id=int(_prompt("Doctor id")),
+                    slot=_prompt("Slot (YYYY-MM-DD HH:MM)"),
+                )
+                print(f"Booked appointment #{a.id} at {a.slot}.")
+            elif choice == "2":
+                for a in appointments.list_appointments():
+                    print(a)
+            elif choice == "3":
+                pid = int(_prompt("Patient id"))
+                for a in appointments.list_for_patient(pid):
+                    print(a)
+            elif choice == "4":
+                a = appointments.cancel(int(_prompt("Appointment id")))
+                print(f"Cancelled appointment #{a.id}.")
+            elif choice == "0":
+                return
+            else:
+                print("Unknown option.")
+        except (HMSError, ValueError) as err:
+            print(f"Error: {err}")
+
+
 def main() -> None:
     """Application entry point."""
     conn = get_connection()
     init_db(conn)
     patients = PatientService(PatientRepository(conn))
     doctors = DoctorService(DoctorRepository(conn))
+    appointments = AppointmentService(
+        AppointmentRepository(conn), patients, doctors
+    )
     while True:
         print(
             "\n=== Hospital Management System ===\n"
             "1) Patients\n"
             "2) Doctors\n"
+            "3) Appointments\n"
             "0) Exit"
         )
         choice = _prompt("Choose")
@@ -120,6 +163,8 @@ def main() -> None:
             _patient_menu(patients)
         elif choice == "2":
             _doctor_menu(doctors)
+        elif choice == "3":
+            _appointment_menu(appointments)
         elif choice == "0":
             print("Bye.")
             return
