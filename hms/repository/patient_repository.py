@@ -1,9 +1,10 @@
-"""SQLite repository for the Patient entity.
+"""SQLite repository for the Patient entity (refactored).
 
-NOTE (intentional, for the course report): this first cut is deliberately
-written in a sub-optimal, duplicated style. It works, but every method opens
-its own cursor, repeats the same SELECT column list inline, and rebuilds a
-``Patient`` from a row by hand. A later commit will refactor it.
+The first draft of this module repeated the same SELECT column list inline
+and rebuilt a :class:`Patient` from a row by hand in three different methods.
+This version extracts both responsibilities into private helpers
+(:meth:`_row_to_patient` and the ``_COLUMNS`` constant) so adding a new field
+to ``Patient`` only requires changing one place.
 """
 
 from __future__ import annotations
@@ -13,88 +14,75 @@ from typing import List, Optional
 
 from hms.models.patient import Patient
 
+_COLUMNS = "id, name, age, gender, contact, diagnosis"
+
 
 class PatientRepository:
-    """Persists Patient rows in SQLite (messy first draft)."""
+    """Persists Patient rows in SQLite."""
 
     def __init__(self, conn: sqlite3.Connection) -> None:
         self.conn = conn
 
-    def add(self, p: Patient) -> Patient:
-        c = self.conn.cursor()
-        c.execute(
-            "INSERT INTO patients (name, age, gender, contact, diagnosis) VALUES (?, ?, ?, ?, ?)",
-            (p.name, p.age, p.gender, p.contact, p.diagnosis),
-        )
-        self.conn.commit()
-        new_id = c.lastrowid
-        # rebuild a Patient by hand (duplicated below in get/list)
+    @staticmethod
+    def _row_to_patient(row: sqlite3.Row) -> Patient:
         return Patient(
-            name=p.name,
-            age=p.age,
-            gender=p.gender,
-            contact=p.contact,
-            diagnosis=p.diagnosis,
-            id=new_id,
-        )
-
-    def get(self, patient_id: int) -> Optional[Patient]:
-        c = self.conn.cursor()
-        c.execute(
-            "SELECT id, name, age, gender, contact, diagnosis FROM patients WHERE id = ?",
-            (patient_id,),
-        )
-        row = c.fetchone()
-        if row is None:
-            return None
-        # rebuild by hand again
-        return Patient(
+            id=row["id"],
             name=row["name"],
             age=row["age"],
             gender=row["gender"],
             contact=row["contact"],
             diagnosis=row["diagnosis"],
-            id=row["id"],
         )
+
+    def add(self, patient: Patient) -> Patient:
+        cur = self.conn.execute(
+            "INSERT INTO patients (name, age, gender, contact, diagnosis) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (
+                patient.name,
+                patient.age,
+                patient.gender,
+                patient.contact,
+                patient.diagnosis,
+            ),
+        )
+        self.conn.commit()
+        patient.id = cur.lastrowid
+        return patient
+
+    def get(self, patient_id: int) -> Optional[Patient]:
+        row = self.conn.execute(
+            f"SELECT {_COLUMNS} FROM patients WHERE id = ?",
+            (patient_id,),
+        ).fetchone()
+        return self._row_to_patient(row) if row else None
 
     def list_all(self) -> List[Patient]:
-        c = self.conn.cursor()
-        c.execute(
-            "SELECT id, name, age, gender, contact, diagnosis FROM patients ORDER BY id"
-        )
-        rows = c.fetchall()
-        result = []
-        for row in rows:
-            # and again
-            result.append(
-                Patient(
-                    name=row["name"],
-                    age=row["age"],
-                    gender=row["gender"],
-                    contact=row["contact"],
-                    diagnosis=row["diagnosis"],
-                    id=row["id"],
-                )
-            )
-        return result
+        rows = self.conn.execute(
+            f"SELECT {_COLUMNS} FROM patients ORDER BY id"
+        ).fetchall()
+        return [self._row_to_patient(r) for r in rows]
 
-    def update(self, p: Patient) -> bool:
-        c = self.conn.cursor()
-        c.execute(
-            "UPDATE patients SET name=?, age=?, gender=?, contact=?, diagnosis=? WHERE id=?",
-            (p.name, p.age, p.gender, p.contact, p.diagnosis, p.id),
+    def update(self, patient: Patient) -> bool:
+        cur = self.conn.execute(
+            "UPDATE patients "
+            "SET name=?, age=?, gender=?, contact=?, diagnosis=? "
+            "WHERE id=?",
+            (
+                patient.name,
+                patient.age,
+                patient.gender,
+                patient.contact,
+                patient.diagnosis,
+                patient.id,
+            ),
         )
         self.conn.commit()
-        if c.rowcount == 0:
-            return False
-        else:
-            return True
+        return cur.rowcount > 0
 
     def delete(self, patient_id: int) -> bool:
-        c = self.conn.cursor()
-        c.execute("DELETE FROM patients WHERE id = ?", (patient_id,))
+        cur = self.conn.execute(
+            "DELETE FROM patients WHERE id = ?", (patient_id,)
+        )
         self.conn.commit()
-        if c.rowcount == 0:
-            return False
-        else:
-            return True
+        return cur.rowcount > 0
