@@ -9,10 +9,12 @@ the program.
 from __future__ import annotations
 
 from hms.repository.appointment_repository import AppointmentRepository
+from hms.repository.bill_repository import BillRepository
 from hms.repository.database import get_connection, init_db
 from hms.repository.doctor_repository import DoctorRepository
 from hms.repository.patient_repository import PatientRepository
 from hms.services.appointment_service import AppointmentService
+from hms.services.billing_service import BillingService
 from hms.services.doctor_service import DoctorService
 from hms.services.patient_service import PatientService
 from hms.utils.exceptions import HMSError
@@ -141,6 +143,55 @@ def _appointment_menu(appointments: AppointmentService) -> None:
             print(f"Error: {err}")
 
 
+def _billing_menu(billing: BillingService) -> None:
+    while True:
+        print(
+            "\n--- Billing ---\n"
+            "1) Generate bill\n"
+            "2) View bill\n"
+            "3) List bills for patient\n"
+            "4) Add line item to bill\n"
+            "5) Mark bill paid\n"
+            "0) Back"
+        )
+        choice = _prompt("Choose")
+        try:
+            if choice == "1":
+                pid = int(_prompt("Patient id"))
+                fee = _prompt("Consultation fee")
+                items: list = []
+                while _prompt("Add line item? (y/N)").lower() == "y":
+                    items.append(
+                        (_prompt("  Description"), _prompt("  Amount"))
+                    )
+                bill = billing.generate_bill(pid, fee, items)
+                print(f"Created bill #{bill.id} (total = {bill.total:.2f}).")
+            elif choice == "2":
+                bill = billing.get_bill(int(_prompt("Bill id")))
+                print(bill)
+                print(f"  total = {bill.total:.2f}")
+            elif choice == "3":
+                pid = int(_prompt("Patient id"))
+                for bill in billing.list_for_patient(pid):
+                    print(f"#{bill.id}: total={bill.total:.2f} paid={bill.paid}")
+            elif choice == "4":
+                bill = billing.add_item(
+                    bill_id=int(_prompt("Bill id")),
+                    description=_prompt("Description"),
+                    amount=_prompt("Amount"),
+                )
+                print(f"Updated total = {bill.total:.2f}.")
+            elif choice == "5":
+                bill = billing.mark_paid(int(_prompt("Bill id")))
+                print(f"Bill #{bill.id} marked paid.")
+            elif choice == "0":
+                return
+            else:
+                print("Unknown option.")
+        except (HMSError, ValueError) as err:
+            print(f"Error: {err}")
+
+
 def main() -> None:
     """Application entry point."""
     conn = get_connection()
@@ -150,12 +201,14 @@ def main() -> None:
     appointments = AppointmentService(
         AppointmentRepository(conn), patients, doctors
     )
+    billing = BillingService(BillRepository(conn), patients)
     while True:
         print(
             "\n=== Hospital Management System ===\n"
             "1) Patients\n"
             "2) Doctors\n"
             "3) Appointments\n"
+            "4) Billing\n"
             "0) Exit"
         )
         choice = _prompt("Choose")
@@ -165,6 +218,8 @@ def main() -> None:
             _doctor_menu(doctors)
         elif choice == "3":
             _appointment_menu(appointments)
+        elif choice == "4":
+            _billing_menu(billing)
         elif choice == "0":
             print("Bye.")
             return
