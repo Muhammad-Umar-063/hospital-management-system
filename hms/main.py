@@ -9,7 +9,9 @@ the program.
 from __future__ import annotations
 
 from hms.repository.database import get_connection, init_db
+from hms.repository.doctor_repository import DoctorRepository
 from hms.repository.patient_repository import PatientRepository
+from hms.services.doctor_service import DoctorService
 from hms.services.patient_service import PatientService
 from hms.utils.exceptions import HMSError
 
@@ -68,20 +70,56 @@ def _patient_menu(patients: PatientService) -> None:
             print(f"Error: {err}")
 
 
+def _doctor_menu(doctors: DoctorService) -> None:
+    while True:
+        print(
+            "\n--- Doctor Management ---\n"
+            "1) Add doctor\n"
+            "2) List doctors\n"
+            "3) Search by specialization\n"
+            "0) Back"
+        )
+        choice = _prompt("Choose")
+        try:
+            if choice == "1":
+                d = doctors.add_doctor(
+                    name=_prompt("Name"),
+                    specialization=_prompt("Specialization"),
+                )
+                print(f"Created doctor #{d.id}.")
+            elif choice == "2":
+                for d in doctors.list_doctors():
+                    print(d)
+            elif choice == "3":
+                spec = _prompt("Specialization")
+                for d in doctors.search_by_specialization(spec):
+                    print(d)
+            elif choice == "0":
+                return
+            else:
+                print("Unknown option.")
+        except (HMSError, ValueError) as err:
+            print(f"Error: {err}")
+
+
 def main() -> None:
     """Application entry point."""
     conn = get_connection()
     init_db(conn)
     patients = PatientService(PatientRepository(conn))
+    doctors = DoctorService(DoctorRepository(conn))
     while True:
         print(
             "\n=== Hospital Management System ===\n"
             "1) Patients\n"
+            "2) Doctors\n"
             "0) Exit"
         )
         choice = _prompt("Choose")
         if choice == "1":
             _patient_menu(patients)
+        elif choice == "2":
+            _doctor_menu(doctors)
         elif choice == "0":
             print("Bye.")
             return
