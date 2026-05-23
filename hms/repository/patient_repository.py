@@ -63,6 +63,15 @@ class PatientRepository:
         ).fetchall()
         return [self._row_to_patient(r) for r in rows]
 
+    def find_by_name(self, name_fragment: str) -> List[Patient]:
+        """Case-insensitive partial-name lookup (added for billing UX)."""
+        rows = self.conn.execute(
+            f"SELECT {_COLUMNS} FROM patients "
+            "WHERE LOWER(name) LIKE LOWER(?) ORDER BY id",
+            (f"%{name_fragment}%",),
+        ).fetchall()
+        return [self._row_to_patient(r) for r in rows]
+
     def update(self, patient: Patient) -> bool:
         cur = self.conn.execute(
             "UPDATE patients "

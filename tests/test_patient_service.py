@@ -91,3 +91,11 @@ def test_list_patients_returns_insertion_order(service):
     for n in names:
         service.create_patient(name=n, age=20, gender="M", contact="x")
     assert [p.name for p in service.list_patients()] == names
+
+
+def test_search_by_name_is_case_insensitive_partial(service):
+    service.create_patient(name="Ali Khan", age=20, gender="M", contact="x")
+    service.create_patient(name="ali raza", age=20, gender="M", contact="x")
+    service.create_patient(name="Sara", age=20, gender="F", contact="x")
+    matches = service.search_by_name("ALI")
+    assert {p.name for p in matches} == {"Ali Khan", "ali raza"}
