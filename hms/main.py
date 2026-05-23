@@ -1,0 +1,93 @@
+"""CLI entry point for the Hospital Management System.
+
+Run with ``python -m hms.main``. The CLI owns no business rules: every menu
+action calls into a service. Exceptions from the :mod:`hms.utils.exceptions`
+hierarchy are caught and shown as friendly messages so a typo never crashes
+the program.
+"""
+
+from __future__ import annotations
+
+from hms.repository.database import get_connection, init_db
+from hms.repository.patient_repository import PatientRepository
+from hms.services.patient_service import PatientService
+from hms.utils.exceptions import HMSError
+
+
+def _prompt(label: str) -> str:
+    return input(f"{label}: ").strip()
+
+
+def _patient_menu(patients: PatientService) -> None:
+    while True:
+        print(
+            "\n--- Patient Management ---\n"
+            "1) Add patient\n"
+            "2) View patient\n"
+            "3) List patients\n"
+            "4) Update patient\n"
+            "5) Delete patient\n"
+            "0) Back"
+        )
+        choice = _prompt("Choose")
+        try:
+            if choice == "1":
+                p = patients.create_patient(
+                    name=_prompt("Name"),
+                    age=_prompt("Age"),
+                    gender=_prompt("Gender (M/F/O)"),
+                    contact=_prompt("Contact"),
+                    diagnosis=_prompt("Diagnosis (optional)"),
+                )
+                print(f"Created patient #{p.id}.")
+            elif choice == "2":
+                p = patients.get_patient(int(_prompt("Patient id")))
+                print(p)
+            elif choice == "3":
+                for p in patients.list_patients():
+                    print(p)
+            elif choice == "4":
+                pid = int(_prompt("Patient id"))
+                p = patients.update_patient(
+                    patient_id=pid,
+                    name=_prompt("Name"),
+                    age=_prompt("Age"),
+                    gender=_prompt("Gender (M/F/O)"),
+                    contact=_prompt("Contact"),
+                    diagnosis=_prompt("Diagnosis"),
+                )
+                print(f"Updated patient #{p.id}.")
+            elif choice == "5":
+                patients.delete_patient(int(_prompt("Patient id")))
+                print("Deleted.")
+            elif choice == "0":
+                return
+            else:
+                print("Unknown option.")
+        except (HMSError, ValueError) as err:
+            print(f"Error: {err}")
+
+
+def main() -> None:
+    """Application entry point."""
+    conn = get_connection()
+    init_db(conn)
+    patients = PatientService(PatientRepository(conn))
+    while True:
+        print(
+            "\n=== Hospital Management System ===\n"
+            "1) Patients\n"
+            "0) Exit"
+        )
+        choice = _prompt("Choose")
+        if choice == "1":
+            _patient_menu(patients)
+        elif choice == "0":
+            print("Bye.")
+            return
+        else:
+            print("Unknown option.")
+
+
+if __name__ == "__main__":
+    main()
