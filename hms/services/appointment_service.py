@@ -73,6 +73,15 @@ class AppointmentService:
         self.patients.get_patient(patient_id)
         return self.repo.list_for_patient(patient_id)
 
+    def last_slot_for_patient(self, patient_id: int) -> str:
+        """Return the slot of the patient's most recent appointment.
+
+        Added in the Billing increment so receipts can reference a visit
+        date. Returns an empty string if the patient has no appointments yet.
+        """
+        appointments = self.list_for_patient(patient_id)
+        return appointments[-1].slot if appointments else ""
+
     def cancel(self, appointment_id: int) -> Appointment:
         appointment = self.get_appointment(appointment_id)
         if appointment.status == STATUS_CANCELLED:

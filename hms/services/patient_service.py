@@ -76,6 +76,12 @@ class PatientService:
     def list_patients(self) -> List[Patient]:
         return self.repo.list_all()
 
+    def search_by_name(self, name_fragment: str) -> List[Patient]:
+        """Used by the billing flow to find a patient by partial name."""
+        return self.repo.find_by_name(
+            require_non_empty(name_fragment, "name")
+        )
+
     def update_patient(
         self,
         patient_id: int,
